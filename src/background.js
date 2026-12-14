@@ -87,7 +87,7 @@ async function maybeRedirect(tabId, url, { nonDnrOnly = false } = {}) {
   const verdict = classifyUrl(url, lists);
   if (!verdict) return;
   if (nonDnrOnly) {
-    if (matchDomain(verdict.domain, lists.domains)) return; // 域名本身已在 DNR 规则中，交由 DNR 重定向
+    if (matchDomain(verdict.domain, lists.domainSet)) return; // 域名本身已在 DNR 规则中，交由 DNR 重定向
     if (lists.steamMode === 'download' && isSteamDownloadUrl(url)) return; // Steam 下载页/安装包已在 DNR 规则中
   }
   const now = Date.now();
@@ -137,8 +137,8 @@ async function init() {
 
 chrome.runtime.onInstalled.addListener((details) => {
   init().catch(console.error);
-  chrome.storage.local.get('installedAt').then(({ installedAt }) => {
-    if (!installedAt) chrome.storage.local.set({ installedAt: Date.now() });
+  chrome.storage.local.get(['installedAt', 'logs']).then(({ installedAt, logs }) => {
+    if (!installedAt) chrome.storage.local.set({ installedAt: logs?.[0]?.ts ?? Date.now() });
   });
   if (details.reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/pages/options.html?welcome=1') });
 });

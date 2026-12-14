@@ -82,6 +82,21 @@ test('重新添加冷静期中的内置规则会自动取消移除且不写入 c
   assert.ok(!s.customDomains.includes('pornhub.com'));
 });
 
+test('移除内置顶级域后可通过 addItem 重新封锁，非内置裸顶级域仍被拒绝', async () => {
+  setupChromeMock();
+  assert.equal((await addItem('domain', 'com')).ok, false);
+  const p = await requestRemoval('domain', 'xxx');
+  await applyRemovalNow(p.id);
+  let s = await getSettings();
+  assert.ok(s.removedDomains.includes('xxx'));
+
+  const re = await addItem('domain', 'xxx');
+  assert.equal(re.ok, true);
+  s = await getSettings();
+  assert.ok(!s.removedDomains.includes('xxx'));
+  assert.ok(!s.customDomains.includes('xxx'));
+});
+
 test('活跃解题页登记与存活标签页交集精确过滤', async () => {
   const liveTabs = [{ id: 101 }];
   setupChromeMock(liveTabs);
@@ -93,4 +108,14 @@ test('活跃解题页登记与存活标签页交集精确过滤', async () => {
   await clearGateTabActive(101);
   active = await getActiveGateLogIds();
   assert.deepEqual([...active], []);
+});
+
+test('旧版配置仅含 blockSteam: true（缺 steamMode）升级后自动继承为 full', async () => {
+  setupChromeMock();
+  await chrome.storage.local.set({
+    settings: { customDomains: [], removedDomains: [], blockSteam: true },
+  });
+  const s = await getSettings();
+  assert.equal(s.steamMode, 'full');
+  assert.equal(s.blockSteam, true);
 });

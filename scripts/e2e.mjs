@@ -26,7 +26,7 @@ ok(/^[a-p]{32}$/.test(extId), `扩展已加载，ID = ${extId}`);
 const sw = await swTarget.worker();
 await sleep(1500);
 const rules = await sw.evaluate(() => chrome.declarativeNetRequest.getDynamicRules());
-ok(rules.length === 1 && rules[0].condition.requestDomains.length > 100, `DNR 规则已安装（${rules[0]?.condition.requestDomains.length} 个域名）`);
+ok(rules.length >= 1 && rules.reduce((n, r) => n + (r.condition.requestDomains?.length || 0), 0) > 6000, `DNR 规则已安装（${rules.length} 条规则，共 ${rules.reduce((n, r) => n + (r.condition.requestDomains?.length || 0), 0)} 个域名）`);
 
 // 关掉欢迎页
 for (const p of await browser.pages()) if (p.url().includes('options.html')) { await p.screenshot({ path: `${OUT}/options-welcome.png`, fullPage: false }); }
@@ -47,37 +47,52 @@ const waitGate = async () => {
   return false;
 };
 
-// 1. 域名拦截（DNR）
-await nav('https://www.pornhub.com/view_video.php?viewkey=abc');
+// 1. 域名拦截（DNR 零闪烁重定向；选用常见社区域避免宿主机企业策略预先拦截 pornhub）
+await nav('https://www.xvideos.com/video123/test');
 ok(await waitGate(), `域名拦截 → ${page.url().slice(0, 110)}`);
-ok(page.url().includes('#https://www.pornhub.com/view_video.php?viewkey=abc'), '原始 URL 被带到解题页');
-ok(page.url().includes('gate.html#') , 'DNR 重定向生效（不是 JS 兜底）');
+ok(page.url().includes('#https://www.xvideos.com/video123/test'), '原始 URL 被带到解题页');
+ok(page.url().includes('gate.html#'), 'DNR 重定向生效（不是 JS 兜底）');
 
-// 2. 子域名 + 顶级域
+// 2. 子域名 + 顶级域 + 社区大库与中文补漏站
 await nav('https://cn.xvideos.com/');
 ok(await waitGate(), '子域名拦截');
 await nav('https://anything.xxx/');
 ok(await waitGate(), '.xxx 顶级域拦截');
+await nav('https://www.missav.ai/cn/test');
+ok(await waitGate(), '社区库域名 missav.ai 拦截');
+await nav('https://hsck.net/');
+ok(await waitGate(), '中文补漏站 hsck.net 拦截');
 
 // 3. 搜索关键词
 await nav('https://www.google.com/search?q=nhentai+best');
 { const g = await waitGate(); ok(g && page.url().includes('kind=keyword'), 'Google 搜索关键词拦截 ' + page.url().slice(0,140)); }
-await nav('https://www.baidu.com/s?wd=' + encodeURIComponent('最新番号'));
-ok(await waitGate(), '百度中文关键词拦截');
+await nav('https://www.baidu.com/s?wd=' + encodeURIComponent('色花堂'));
+ok(await waitGate(), '百度中文黄站品牌词拦截');
 
-// 4. 不误伤
+// 4. 不误伤（常规开发词、泛概念词与内置白名单全年龄/综合站）
 await page.goto('https://www.google.com/search?q=java+tutorial', { waitUntil: 'domcontentloaded' });
 await sleep(800);
 ok(page.url().startsWith('https://www.google.com/search'), '搜索 java 不被拦截');
+await page.goto('https://www.google.com/search?q=category-porn+github', { waitUntil: 'domcontentloaded' });
+await sleep(600);
+ok(page.url().startsWith('https://www.google.com/search'), '搜索泛词 category-porn 不误伤');
+await page.goto('https://www.baidu.com/s?wd=' + encodeURIComponent('色情减速带'), { waitUntil: 'domcontentloaded' });
+await sleep(600);
+ok(page.url().startsWith('https://www.baidu.com/s'), '搜索「色情减速带」不误伤');
+await page.goto('https://www.dlsite.com/home/', { waitUntil: 'domcontentloaded' });
+await sleep(600);
+ok(page.url().startsWith('https://www.dlsite.com/'), '内置白名单站点 dlsite.com 正常放行');
 
 // 5. SPA：pushState 到搜索结果
 await page.goto('https://www.bing.com/', { waitUntil: 'domcontentloaded' });
 await page.evaluate(() => history.pushState({}, '', '/search?q=hentai'));
 ok(await waitGate(), 'SPA history.pushState 搜索被拦截');
 
-// 6. 解题页：自动解三组题，验证完整流程
+// 6. 解题页：验证保留警醒条与清醒退出按钮，并自动解完（含可能触发的第 4 题彩蛋）
 await nav('https://www.pornhub.com/');
 await waitGate();
+ok(await page.$eval('#sub', (e) => e.textContent.includes('www.pornhub.com')), '拦截页保留顶部域名警醒');
+ok(await page.$eval('#calmExit', (e) => !e.hidden), '拦截页提供「我已清醒，关闭此页」体面出口');
 await page.waitForSelector('#stage > *', { timeout: 5000 });
 await sleep(300);
 ok(await page.$('#urgeSvg svg'), '解题页有冲动曲线');
@@ -138,17 +153,20 @@ async function solveCurrent() {
   return title;
 }
 const titles = [];
-for (let n = 0; n < 3; n++) {
+for (let n = 0; n < 4; n++) {
+  if (page.url().includes('blocked.html')) break;
   titles.push(await solveCurrent());
-  await sleep(900);
+  await sleep(1100);
 }
 console.log(`  解题组合：${titles.join(' + ')}`);
 for (let i = 0; i < 40 && !page.url().includes('blocked.html'); i++) await sleep(100);
 ok(page.url().includes('blocked.html'), '做完题后进入屏蔽页（依然屏蔽）');
 await page.waitForSelector('.reasons button');
+ok(await page.$eval('#altPanel', (e) => !e.hidden && e.querySelectorAll('.alt').length === 3), '收尾页默认直接展示 3 条替代行动建议');
+ok(await page.$eval('#what', (e) => !e.textContent.includes('pornhub')), '收尾页副标题不复读黄网域名');
 await page.screenshot({ path: `${OUT}/blocked.png` });
 await page.click('.reasons button:nth-child(2)'); // 压力
-await page.waitForSelector('#altPanel:not([hidden]) .alt');
+await sleep(200);
 await page.screenshot({ path: `${OUT}/blocked-alts.png` });
 const logs = await sw.evaluate(() => chrome.storage.local.get('logs').then((x) => x.logs));
 const last = logs[logs.length - 1];
@@ -158,11 +176,18 @@ ok(logs.length >= 7, `共 ${logs.length} 条触发记录`);
 // 7. 设置页：添加立即生效，移除需要等待
 const opt = await browser.newPage();
 await opt.goto(`chrome-extension://${extId}/src/pages/options.html`);
+await sleep(400);
+ok(await opt.$eval('#builtinDomainList', (el) => el.hidden), '内置大库默认不平铺展示');
+await opt.type('#domainFilter', 'https://www.missav.ai/cn/1');
+await sleep(200);
+ok(await opt.$eval('#builtinDomainList .item .v', (el) => el.textContent === 'missav.ai'), '内置库搜索支持完整网址并秒出主规则');
+await opt.$eval('#domainFilter', (el) => { el.value = ''; el.dispatchEvent(new Event('input')); });
 await opt.type('#domainInput', 'https://www.example-bad-site.com/abc');
 await opt.click('#domainAdd');
 await sleep(800);
 const r2 = await sw.evaluate(() => chrome.declarativeNetRequest.getDynamicRules());
-ok(r2[0].condition.requestDomains.includes('example-bad-site.com'), '新增域名立即进入 DNR 规则');
+const hasDomain = (rs, d) => rs.some((r) => r.condition.requestDomains?.includes(d));
+ok(hasDomain(r2, 'example-bad-site.com'), '新增域名立即进入 DNR 规则');
 await nav('https://example-bad-site.com/');
 ok(await waitGate(), '新增域名立即被拦截');
 await opt.bringToFront();
@@ -175,7 +200,7 @@ await sleep(600);
 const s = await sw.evaluate(() => chrome.storage.local.get('settings').then((x) => x.settings));
 ok(s.pendingRemovals.length === 1 && s.pendingRemovals[0].effectiveAt - Date.now() > 23.9 * 3600000, '移除进入 24 小时等待');
 const r3 = await sw.evaluate(() => chrome.declarativeNetRequest.getDynamicRules());
-ok(r3[0].condition.requestDomains.includes(s.pendingRemovals[0].value), '等待期间仍然屏蔽');
+ok(hasDomain(r3, s.pendingRemovals[0].value), '等待期间仍然屏蔽');
 await opt.screenshot({ path: `${OUT}/options.png`, fullPage: true });
 
 // 7b. 解锁流程：做完三组题立即移除
@@ -183,23 +208,42 @@ await page.bringToFront();
 await page.goto(`${gatePrefix}?mode=unlock&pid=${s.pendingRemovals[0].id}`);
 await page.waitForSelector('#stage > *');
 await sleep(300);
+ok(await page.$eval('#calmExit', (e) => e.hidden), '解锁模式不显示「我已清醒」按钮');
 ok(await page.$eval('#urge', (e) => !e.hidden) && Boolean(await page.$('#urgeSvg svg')), '解锁页同样展示冲动曲线');
-for (let n = 0; n < 3; n++) { await solveCurrent(); await sleep(900); }
+let unlockSolved = 0;
+for (let n = 0; n < 4; n++) {
+  if (page.url().includes('options.html')) break;
+  await solveCurrent();
+  unlockSolved++;
+  await sleep(1100);
+}
+ok(unlockSolved === 3, `解锁模式严格兑现 3 组题承诺（实际 ${unlockSolved} 组）`);
 for (let i = 0; i < 40 && !page.url().includes('options.html'); i++) await sleep(100);
 const s2 = await sw.evaluate(() => chrome.storage.local.get('settings').then((x) => x.settings));
 ok(page.url().includes('unlocked') && s2.pendingRemovals.length === 0 && !s2.customDomains.includes('example-bad-site.com'), '解锁做题后立即移除');
 const r4 = await sw.evaluate(() => chrome.declarativeNetRequest.getDynamicRules());
-ok(!r4[0].condition.requestDomains.includes('example-bad-site.com'), '移除后 DNR 规则同步');
+ok(!hasDomain(r4, 'example-bad-site.com'), '移除后 DNR 规则同步');
 await opt.bringToFront();
 
-// 8. 统计页 / 弹窗
+// 8. 统计页 / 弹窗（毫秒级增量计时 + 永久里程碑墙 + 去黄网线索）
 await opt.goto(`chrome-extension://${extId}/src/pages/stats.html`);
 await opt.waitForSelector('#daily svg');
+const statMs1 = await opt.$eval('#heroLiveMs', (e) => e.textContent);
+await sleep(300);
+const statMs2 = await opt.$eval('#heroLiveMs', (e) => e.textContent);
+ok(statMs1 !== statMs2 && /^\.\d{3}$/.test(statMs2), `统计页毫秒级实时跳动生效（${statMs1} -> ${statMs2}）`);
+ok((await opt.$$('#milestones .ms-pill')).length === 9, '统计页渲染 9 档永久里程碑墙');
+const recentText = await opt.$eval('#recent', (e) => e.textContent);
+ok(!recentText.includes('pornhub') && !recentText.includes('missav') && !recentText.includes('hsck'), '统计页近期明细表已隐去黄网明文域名');
 ok((await opt.$$('#daily svg rect')).length === 30, '统计页渲染 30 天柱状图');
 await opt.screenshot({ path: `${OUT}/stats.png`, fullPage: true });
 await opt.goto(`chrome-extension://${extId}/src/pages/popup.html`);
-await sleep(400);
-await opt.setViewport({ width: 300, height: 200 });
+await sleep(200);
+const popMs1 = await opt.$eval('#streakMs', (e) => e.textContent);
+await sleep(300);
+const popMs2 = await opt.$eval('#streakMs', (e) => e.textContent);
+ok(popMs1 !== popMs2 && /^\.\d{3}$/.test(popMs2), `弹窗毫秒级实时跳动生效（${popMs1} -> ${popMs2}）`);
+await opt.setViewport({ width: 320, height: 240 });
 await opt.screenshot({ path: `${OUT}/popup.png` });
 
 await browser.close();

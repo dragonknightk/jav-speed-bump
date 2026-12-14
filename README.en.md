@@ -3,7 +3,7 @@
   <h1>🚧 JAV Speed Bump</h1>
   <p><b>"Lock a door, and an impulsive mind will only look for a crowbar. Build ten speed bumps in front of it, and you'll come to your senses before you reach the handle."</b></p>
   <p>
-    <a href="https://chromewebstore.google.com/detail/%E8%89%B2%E6%83%85%E5%87%8F%E9%80%9F%E5%B8%A6-jav-speed-bump/jlojhodaahihefilcenmaiopkkjkekmb"><img src="https://img.shields.io/badge/Chrome_Web_Store-v0.7.3_Install-f5b301?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Web Store"></a>
+    <a href="https://chromewebstore.google.com/detail/%E8%89%B2%E6%83%85%E5%87%8F%E9%80%9F%E5%B8%A6-jav-speed-bump/jlojhodaahihefilcenmaiopkkjkekmb"><img src="https://img.shields.io/badge/Chrome_Web_Store-v0.8.0_Install-f5b301?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Web Store"></a>
     <img src="https://img.shields.io/badge/Manifest-V3-3fb68b?style=flat-square&logo=googlechrome&logoColor=white" alt="Manifest V3">
     <img src="https://img.shields.io/badge/Privacy-100%25_Local_Storage-3b82f6?style=flat-square" alt="100% Local">
     <img src="https://img.shields.io/badge/Policy_Lock-Windows_%26_macOS-8b5cf6?style=flat-square" alt="Windows & macOS Lock">
@@ -51,7 +51,7 @@ People often treat quitting an addiction as an all-or-nothing war—as if making
 
 Just as a heavy smoker rarely drops from 20 cigarettes a day to zero overnight—but can step down from 20 to 15, then to 10, and eventually quit—breaking a porn habit follows the same curve. Maybe your first streak lasts 4 days before you slip. Then your next streak lasts 6 days, then 10 days, then three weeks.
 
-Along that curve, you don't need superhuman willpower. `JAV Speed Bump` is designed around five proven principles from behavioral psychology and neuroscience:
+Along that curve, you don't need superhuman willpower. `JAV Speed Bump` is designed around six proven principles from behavioral psychology, neuroscience, and incremental game design:
 
 ### 1. Friction Cost: Put Sand in the Gears of Autopilot Habits
 Behavioral economics and habit research by psychologist Wendy Wood show that over 40% of daily habits are **automatic responses** triggered by context (boredom, stress, fatigue, or waiting).
@@ -65,25 +65,31 @@ Our four puzzle types—**6×6 Sudoku, Nonogram, Make 24, and Mental Math**—ar
 Addiction researcher Alan Marlatt pioneered **Urge Surfing**: a craving is like an ocean wave that crests and naturally subsides within **10 to 15 minutes** if you don't feed it.
 The live **Urge Wave Curve** on the right side of the puzzle gate shows you visually where you are on that 15-minute curve. If you switch tabs or minimize the window mid-puzzle, the current puzzle set resets immediately (while the timer keeps running), preventing you from bypassing the focus period.
 
-### 4. Avoiding the Abstinence Violation Effect: Every Pause Counts as a Win
-Most streak-tracking apps punish a single slip by resetting your counter to zero—triggering shame and a full relapse (the **Abstinence Violation Effect**).
-`JAV Speed Bump` never counts "failures." Its headline metric is **Urges Overcome**. Every time the speed bump catches you—even if you close the tab halfway through a puzzle and walk away—it counts as a victory.
+### 4. Avoiding the Abstinence Violation Effect: Frame Single Slips Inside Long-Term Stability
+Most streak trackers punish a single slip by wiping everything to zero—triggering shame and a full relapse (the **Abstinence Violation Effect**).
+`JAV Speed Bump` pairs your live clean streak with **permanent anti-relapse anchors**: your **Longest Streak**, your **Clean Days ratio over the last 30 days**, and a **Permanent Milestone Wall** that never turns off once unlocked. Recent activity logs also hide raw adult domains and search terms so reviewing your progress days later never re-triggers old cues. And if you regain clarity mid-puzzle and click **"I'm Clear-Headed — Close Tab"**, it is recorded positively as **"Stepped away"**.
 
 ### 5. Goal-Gradient Effect: One Final Push to Drain the Last Drop of Urge
 Psychologist Clark Hull's **Goal-Gradient Effect** shows that **the closer people get to a finish line, the harder they push to complete it**—just like finishing 50 sit-ups completely exhausted, only to find out there is one single rep left.
-Built into `JAV Speed Bump` is a surprise finale that is never shown up front: right when you finish all three stages, a gleaming **Final Bonus Stage** may slide in (using the 4th puzzle type not yet seen in this session, stepped down in difficulty so it feels totally within reach). Instead of overwhelming you, that "99% done—just one more" momentum carries you through and drains whatever tiny trace of urge might still linger.
+Built into `JAV Speed Bump`'s urge interception flow is a "99% done—one last push" surprise finale: right when you finish all three stages, a gleaming **Final Bonus Stage** may slide in (using the 4th puzzle type not yet seen in this session, stepped down in difficulty so it feels totally within reach) to drain whatever tiny trace of urge might still linger. *(Note: when unlocking a rule from Settings, the 3-stage promise is strictly honored with no surprise 4th stage.)*
+
+### 6. Incremental Game Philosophy: Compounding Calm Instead of Cheap Dopamine
+What makes incremental/idle games so gripping isn't mindless tapping—it's watching **time itself turn into a visible, compounding asset**. We borrowed the two healthiest psychological engines from incremental games while leaving distracting gamification behind:
+* **Millisecond-Accurate Living Counter**: Opening the popup or Stats page shows your **Clean Streak** ticking live down to the millisecond in steady tabular numerals. Even while you're working, studying, or sleeping, your calm time quietly compounds—giving you a tangible sense of progress worth protecting (ticks only while visible, zero background CPU).
+* **Logarithmic Milestones & Permanent "Prestige" Retention**: Like incremental games that front-load early milestones, a 9-step ladder (`1h → 6h → 1d → 3d → 7d → 14d → 30d → 60d → 90d`, extending every `+30d` beyond 90d) always keeps an achievable progress bar right in front of you. Borrowing meta-progression from prestige mechanics, **every milestone you have ever reached stays permanently lit**—even if a slip resets today's counter, your unlocked wall remains intact.
+* **Restraint & Balance**: No virtual pets, fake coins, or daily chore loops that pull you back into screens. The only currency is real calm time; sharp domain reminders stay at the exact moment of impulse, while calm encouragement and immediate action ideas meet you once the wave passes.
 
 ---
 
 ## Three Core Lines of Defense
 
-### 🛡️ 1. 160+ Built-in Adult Domains & Dedicated TLDs
-* **Curated Blocklist (Collapsed by Default)**: Ships with 160+ high-risk adult domains (automatically covering all subdomains) and dedicated adult top-level domains. In the Settings page, the built-in list is **collapsed by default** so you never see triggering domain names unless you explicitly click to inspect or search them.
+### 🛡️ 1. 6,400+ Built-in Adult Domains & Dedicated TLDs
+* **Offline Community Blocklist (Search-Only, Never Exposed)**: Bundles a curated 6,400+ offline adult domain list (combining community `category-porn`, supplemental sites, and 4 adult TLDs, automatically covering all subdomains) with zero external network requests. The Settings page shows only your custom sites and any unblocked overrides—built-in domains are never dumped as a browsable list, yet you can search any domain or URL to inspect or unblock with cooldown protection.
 * **Zero-Flash Pre-Request Interception**: Powered by Chrome MV3 `declarativeNetRequest`, redirecting before a single pixel of the target site can load.
 
 ### 🔍 2. Search Engine & Video Platform Keyword Interception
-* **Multilingual Keyword Filter**: Intercepts sensitive search queries across **Google, Bing, Baidu, DuckDuckGo, Yandex, Yahoo, Bilibili, YouTube, Reddit, and X (Twitter)**.
-* **Smart Whole-Word Matching**: ASCII keywords match on strict word boundaries so technical or everyday searches are never falsely flagged.
+* **High-Precision Keyword Filter**: Curated adult site brands and explicit hunting terms (trimming noisy everyday words to prevent false positives) across **Google, Bing, Baidu, DuckDuckGo, Yandex, Yahoo, Bilibili, YouTube, Reddit, and X (Twitter)**.
+* **Smart Whole-Word Matching**: ASCII keywords match on strict word boundaries and stay strictly decoupled from the 6,400+ domain list so technical or everyday searches are never falsely flagged.
 
 ### 🎮 3. Tiered Steam Protection (Prevent Re-installing Adult Games)
 An independent module built specifically for users quitting adult games on Steam (off by default, configurable in Settings with two tiers):
@@ -115,15 +121,15 @@ Install directly from the official Chrome Web Store (works on Chrome, Edge, and 
 *(Tip: To keep protection active in Incognito windows, open `chrome://extensions`, click Details on JAV Speed Bump, and enable "Allow in Incognito".)*
 
 ### 2. Anti-Uninstall Lock for Windows & macOS (Embedded in Settings)
-To prevent yourself from impulsively disabling or removing the extension when an urge hits, an **Anti-Uninstall Lock** card is built directly into the extension's Settings page. Clicking **"📥 Download Lock Tool"** automatically downloads the right lock file for your OS (and you can switch tabs in the card to view steps for either platform):
+To prevent yourself from impulsively disabling or removing the extension when an urge hits, an **Anti-Uninstall Lock** card is built directly into the extension's Settings page. Clicking **"Download Lock Tool"** automatically downloads the right lock file for your OS (and you can switch tabs in the card to view steps for either platform):
 
 * **🪟 Windows**:
-  1. Click **"📥 Download Lock Tool"** in the extension Settings page.
+  1. Click **"Download Lock Tool"** in the extension Settings page.
   2. Click **"Open"** on the downloaded file in your browser's top-right download bar, then click **"Run" → "Yes"** (Note: the locally generated script has no paid commercial certificate, so the "Unknown Publisher" prompt is normal).
   3. Restart your browser—the "Disable" and "Remove" buttons on the extensions page will be locked and grayed out.
   4. **How to Unlock Anytime**: Open Windows **Settings → Apps → Installed apps**, search for `JAV Speed Bump Policy Lock`, click Uninstall, and restart your browser.
 * **🍎 macOS**:
-  1. Click **"📥 Download Lock Tool"** in the extension Settings page.
+  1. Click **"Download Lock Tool"** in the extension Settings page.
   2. Click **"Open"** in your browser's downloads, then open macOS **System Settings → General → Device Management**, double-click `JAV Speed Bump Policy Lock`, and click **Install**.
   3. Quit and reopen your browser (`Cmd + Q`)—the "Disable" and "Remove" buttons on the extensions page will be locked and grayed out.
   4. **How to Unlock Anytime**: Open macOS **System Settings → General → Device Management**, select `JAV Speed Bump Policy Lock`, click **`-` (Remove)**, and restart your browser.

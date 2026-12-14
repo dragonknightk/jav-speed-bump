@@ -8,9 +8,7 @@ export const getRule = () => t(
   '每行、每列、每个 2×3 宫内，填入数字 1–6 不重复',
   'Fill every row, column, and 2×3 box with numbers 1–6 without repeats',
 );
-export const getKeys = () => [
-  [t('操作', 'Input'), t('点击空白格即可输入数字', 'Click any empty cell to type a number')],
-];
+export const getKeys = () => [];
 
 export function mount(root, params, onDone) {
   const { puzzle, solution } = generateSudoku(params);

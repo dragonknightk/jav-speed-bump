@@ -42,7 +42,7 @@ const ALTS = [
     for: ['bored', 'stress', 'other'],
   },
   {
-    icon: '🫁',
+    icon: '🍃',
     title: '进行三轮 4-7-8 深呼吸',
     titleEn: 'Three rounds of 4-7-8 breathing',
     detail: '吸气 4 秒 · 屏息 7 秒 · 缓慢呼气 8 秒',

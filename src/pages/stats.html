@@ -21,11 +21,12 @@
 .page-hd > .row {
   flex-shrink: 0;
   flex-wrap: nowrap;
+  margin-left: auto;
 }
 
 .bento {
   display: grid;
-  grid-template-columns: 1.35fr repeat(2, 1fr);
+  grid-template-columns: 1.55fr repeat(2, 1fr);
   grid-template-rows: repeat(2, auto);
   gap: 12px;
 }
@@ -47,37 +48,140 @@
 }
 
 .stat .n {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  word-break: keep-all;
 }
 
-.stat .n.green { color: var(--accent2); }
+.stat .sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+  line-height: 1.4;
+}
 
 .stat.hero {
   grid-row: 1 / span 2;
-  background: linear-gradient(145deg, rgba(245, 179, 1, 0.1) 0%, var(--panel) 75%);
-  border-color: var(--accent-border);
-  padding: 22px 24px;
+  background: linear-gradient(145deg, rgba(63, 182, 139, 0.1) 0%, var(--panel) 74%);
+  border-color: rgba(63, 182, 139, 0.36);
+  padding: 20px 22px;
 }
 
 .stat.hero .label {
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-sub);
+  margin-bottom: 0;
+}
+
+.hero-live {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-family: "Cascadia Mono", "SFMono-Regular", Consolas, "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  margin: 14px 0 18px;
+}
+
+.hero-live .live-main {
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--accent2);
+  letter-spacing: -0.5px;
+}
+
+.hero-live .live-ms {
+  font-size: 19px;
   font-weight: 600;
-  color: #ffd86b;
+  color: rgba(63, 182, 139, 0.62);
+  margin-left: 2px;
 }
 
-.stat.hero .n {
-  font-size: 48px;
-  line-height: 1.1;
-  margin: 8px 0 12px;
+.hero-track {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-bottom: 8px;
 }
 
-.stat.hero .hero-sub {
+.hero-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #2d9b74 0%, #6ee7b7 100%);
+}
+
+.hero-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
   font-size: 12.5px;
   color: var(--text-sub);
-  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 永久里程碑阶梯墙 */
+.ms-count {
+  margin-left: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-grid {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ms-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 6px;
+  border-radius: 10px;
+  background: #10151c;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-pill .ms-mark {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.ms-pill .ms-lbl {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ms-pill.unlocked {
+  background: rgba(63, 182, 139, 0.11);
+  border-color: rgba(63, 182, 139, 0.42);
+  color: #6ee7b7;
+}
+
+.ms-pill.current:not(.unlocked) {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(232, 237, 244, 0.28);
+  color: var(--text-sub);
+}
+
+.ms-pill.unlocked.current {
+  box-shadow: 0 0 0 1px rgba(110, 231, 183, 0.32);
 }
 
 .section-bar {
@@ -90,14 +194,14 @@
 }
 .section-bar h2 { margin: 0; font-size: 18px; flex-shrink: 0; }
 
-.chart-panel { overflow-x: auto; }
-.chart-panel svg { display: block; width: 100%; min-width: 580px; height: auto; }
+.chart-panel { overflow: hidden; }
+.chart-panel svg { display: block; width: 100%; height: auto; }
 
 svg text { fill: #8b97a8; font-size: 11.5px; font-family: inherit; }
+svg text.today-lbl { fill: var(--text-sub); font-weight: 600; }
 svg .bar { fill: var(--accent); }
-svg .bar.today { fill: var(--accent2); }
 svg .grid { stroke: #283240; }
-svg .val { fill: #e8edf4; font-weight: 600; }
+svg .val { fill: var(--text); font-weight: 600; }
 
 .hbar-list { display: flex; flex-direction: column; gap: 10px; }
 .hbar-row {
@@ -115,7 +219,7 @@ svg .val { fill: #e8edf4; font-weight: 600; }
   text-overflow: ellipsis;
 }
 .hbar-track {
-  height: 18px;
+  height: 16px;
   background: rgba(255, 255, 255, 0.04);
   border-radius: 4px;
   overflow: hidden;
@@ -133,29 +237,33 @@ svg .val { fill: #e8edf4; font-weight: 600; }
 }
 
 .table-panel { overflow-x: auto; }
-table { width: 100%; min-width: 580px; border-collapse: collapse; font-size: 14px; }
+table { width: 100%; min-width: 460px; border-collapse: collapse; font-size: 14px; }
 td, th { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
 tr:last-child td { border-bottom: none; }
 th { color: var(--muted); font-weight: 500; font-size: 13px; white-space: nowrap; }
 td.col-nowrap { white-space: nowrap; }
-td.col-target { min-width: 150px; word-break: break-word; }
 
 @media (max-width: 760px) {
   .bento { grid-template-columns: repeat(2, 1fr); }
   .stat.hero { grid-column: 1 / -1; grid-row: auto; }
+  .ms-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 480px) {
+  .stat .n { font-size: 18.5px; }
+  .hero-live { margin: 10px 0 14px; }
+  .hero-live .live-main { font-size: 27px; }
+  .hero-live .live-ms { font-size: 16px; }
   .hbar-row { grid-template-columns: 68px minmax(0, 1fr) 76px; gap: 8px; font-size: 12.5px; }
 }
 </style>
 </head>
 <body>
-<div class="stripe"></div>
+<div class="top-accent"></div>
 <div class="wrap">
   <header class="page-hd">
-    <h1 id="pageTitle">📊 数据统计与复盘</h1>
+    <h1 id="pageTitle">数据统计与复盘</h1>
     <div class="row">
-      <a class="btn" id="optLink" href="options.html">⚙️ 防护设置</a>
+      <a class="btn" id="optLink" href="options.html">防护设置</a>
       <button class="small" id="langBtn">EN</button>
     </div>
   </header>
@@ -163,14 +271,20 @@ td.col-target { min-width: 150px; word-break: break-word; }
   <div class="bento" id="cards"></div>
 
   <div class="section-bar">
+    <h2><span id="msTitle">永久里程碑</span><span class="ms-count" id="msCount"></span></h2>
+    <span class="muted small" id="msSub">达成即永久点亮</span>
+  </div>
+  <div class="panel" id="milestones"></div>
+
+  <div class="section-bar">
     <h2 id="dailyTitle">近 30 天触发趋势</h2>
-    <span class="muted small" id="dailySub">柱体越低越平稳 · 绿色柱代表今日</span>
+    <span class="muted small" id="dailySub"></span>
   </div>
   <div class="panel chart-panel" id="daily"></div>
 
   <div class="section-bar">
     <h2 id="hourlyTitle">高发时段分布（24 小时）</h2>
-    <span class="muted small" id="hourlySub">柱体较高的时段为冲动易发期，可提前安排运动或外出</span>
+    <span class="muted small" id="hourlySub"></span>
   </div>
   <div class="panel chart-panel" id="hourly"></div>
 
@@ -181,8 +295,8 @@ td.col-target { min-width: 150px; word-break: break-word; }
   <div class="panel" id="reasons"></div>
 
   <div class="section-bar">
-    <h2 id="recentTitle">近期拦截明细</h2>
-    <span class="muted small" id="recentSub">最近 20 条触发记录</span>
+    <h2 id="recentTitle">近期应对记录</h2>
+    <span class="muted small" id="recentSub">最近 20 条 · 不展示具体网址</span>
   </div>
   <div class="panel table-panel"><table id="recent"></table></div>
 </div>

@@ -36,27 +36,29 @@ function showAlts() {
 }
 
 function renderPage() {
-  document.title = t('访问已终止 · 色情减速带', 'Access Stopped · JAV Speed Bump');
+  document.title = t('冲动正在退潮 · 色情减速带', 'Urge Subsiding · JAV Speed Bump');
   $('langBtn').textContent = isEn() ? '中文' : 'EN';
-  $('askTitle').textContent = t('记录本次触发诱因', 'What Triggered This Urge?');
+  $('askTitle').textContent = t('触发诱因', 'What Triggered This?');
+  $('askSub').textContent = t('可选，点选后匹配对症建议', 'Optional — tailors ideas below');
   $('altTitle').textContent = t('立刻做一件小事切换状态', 'Switch Your State Right Now');
-  $('more').textContent = t('🔄 换一批建议', '🔄 More Ideas');
-  $('statsLink').textContent = t('📊 查看数据统计', '📊 View Stats');
+  $('more').textContent = t('换一批建议', 'More Ideas');
+  $('statsLink').textContent = t('查看数据统计', 'View Stats');
   $('close').textContent = t('关闭当前标签页', 'Close This Tab');
 
   const isSteam = params.get('kind') === 'steam' || entryCache?.kind === 'steam' || isSteamDomain(host) || isSteamDownloadUrl(rawTarget);
 
   if (isSteam) {
-    $('headline').textContent = t('🛑 Steam 访问已终止', '🛑 Steam Access Stopped');
+    $('headline').textContent = t('已稳住 Steam 冲动', 'Steam Urge Handled');
     $('what').textContent = t(
-      'Steam 专项封锁处于开启状态 · 目标页面或客户端安装包已保持拦截',
-      'Steam protection is active · Target page or client installer remains blocked',
+      'Steam 目标页面与客户端安装包已保持拦截',
+      'Steam pages and installers stay blocked',
     );
   } else {
-    $('headline').textContent = t('🛑 访问已终止', '🛑 Access Stopped');
-    $('what').textContent = host
-      ? t(`${host} 处于封锁名单中 · 目标页面已保持拦截`, `${host} is on your blocklist and remains blocked`)
-      : t('目标地址处于封锁名单中 · 页面已保持拦截', 'Target URL is on your blocklist and remains blocked');
+    $('headline').textContent = t('这一波冲动正在退潮', 'This Urge Wave Is Subsiding');
+    $('what').textContent = t(
+      '目标页面已保持拦截',
+      'The target page remains blocked',
+    );
   }
 
   const mins = entryCache?.puzzleMs ? Math.max(1, Math.round(entryCache.puzzleMs / 60000)) : null;
@@ -67,16 +69,15 @@ function renderPage() {
 
   $('praise').replaceChildren(
     h('div', { class: 'praise-main' },
-      h('span', { class: 'praise-ico' }, '🛡️'),
       h('span', {}, mins
-        ? t(`已专注解题 ${mins} 分钟 · 最强烈的一波冲动正在消退`, `You focused on puzzles for ${mins} min · The urge wave is subsiding`)
-        : t('已完成全部解题关卡 · 最强烈的一波冲动正在消退', 'Puzzles completed · The strongest urge wave is subsiding'))),
+        ? t(`已专注解题 ${mins} 分钟`, `Focused on puzzles for ${mins} min`)
+        : t('已完成全部解题关卡', 'All puzzle stages completed'))),
     last
       ? h('span', { class: 'tag green' }, t(
-        `距上次触发 ${formatDuration((entryCache?.ts ?? Date.now()) - last.ts)}`,
-        `${formatDuration((entryCache?.ts ?? Date.now()) - last.ts)} since last trigger`,
+        `此前平稳保持 ${formatDuration((entryCache?.ts ?? Date.now()) - last.ts)}`,
+        `Steady for ${formatDuration((entryCache?.ts ?? Date.now()) - last.ts)} prior`,
       ))
-      : h('span', { class: 'tag green' }, t('已成功克制本次冲动', 'Urge overcome')),
+      : h('span', { class: 'tag green' }, t('已稳住这一刻', 'Moment held steady')),
   );
 
   $('reasons').replaceChildren(...REASONS.map((r) => h('button', {
@@ -88,7 +89,7 @@ function renderPage() {
       if (logId) await updateLog(logId, { reason: r.key });
       showAlts();
     },
-  }, `${r.icon} ${isEn() ? r.labelEn : r.label}`)));
+  }, isEn() ? r.labelEn : r.label)));
 
   renderAlts();
 }
@@ -101,8 +102,8 @@ async function init() {
   entryCache = logsCache.find((l) => l.id === logId) || null;
   if (entryCache?.reason) {
     currentReason = entryCache.reason;
-    currentAlts = pickAlternatives(currentReason, 3);
   }
+  currentAlts = pickAlternatives(currentReason, 3);
   renderPage();
 
   $('more').addEventListener('click', showAlts);

@@ -4,25 +4,86 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="common.css">
 <style>
-body { width: 300px; }
-.p { padding: 16px 18px; }
-.hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 6px; }
-.title { font-size: 14px; font-weight: 600; color: var(--text-sub); }
-.n { font-size: 32px; font-weight: 700; color: var(--accent); line-height: 1.15; margin-bottom: 4px; }
+body { width: 320px; }
+.p { padding: 15px 18px 16px; }
+.hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  gap: 8px;
+}
+.title { font-size: 13px; font-weight: 500; color: var(--muted); }
+.live-num {
+  display: flex;
+  align-items: baseline;
+  font-family: "Cascadia Mono", "SFMono-Regular", Consolas, "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  margin: 4px 0 11px;
+  white-space: nowrap;
+}
+.live-main {
+  font-size: 25px;
+  font-weight: 700;
+  color: var(--accent2);
+  letter-spacing: -0.3px;
+}
+.live-ms {
+  font-size: 15px;
+  font-weight: 600;
+  color: rgba(63, 182, 139, 0.62);
+  margin-left: 1px;
+}
+.ms-track {
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.ms-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #2d9b74 0%, #6ee7b7 100%);
+}
+.ms-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 8px;
+}
+.shield {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 14px;
+  font-variant-numeric: tabular-nums;
+}
 .row a { flex: 1; text-align: center; }
 </style>
 </head>
 <body>
-<div class="stripe"></div>
+<div class="top-accent"></div>
 <div class="p">
   <div class="hd">
-    <span class="title" id="title">🚧 累计战胜冲动</span>
+    <span class="title" id="title">已平稳保持</span>
   </div>
-  <div class="n" id="wins">0 次</div>
-  <div class="muted small" id="extra" style="margin-bottom:14px"></div>
+  <div class="live-num" aria-live="off">
+    <span class="live-main" id="streakMain">00:00:00</span><span class="live-ms" id="streakMs">.000</span>
+  </div>
+  <div class="ms-track"><div class="ms-fill" id="msFill"></div></div>
+  <div class="ms-meta">
+    <span id="nextLabel"></span>
+    <span id="pctLabel">0.0%</span>
+  </div>
+  <div class="shield" id="shield"></div>
   <div class="row">
-    <a class="btn" id="statsBtn" href="stats.html" target="_blank">📊 数据统计</a>
-    <a class="btn" id="optBtn" href="options.html" target="_blank">⚙️ 防护设置</a>
+    <a class="btn" id="statsBtn" href="stats.html" target="_blank">数据统计</a>
+    <a class="btn" id="optBtn" href="options.html" target="_blank">防护设置</a>
   </div>
 </div>
 <script type="module" src="popup.js"></script>

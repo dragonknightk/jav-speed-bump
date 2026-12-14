@@ -3,31 +3,93 @@ import assert from 'node:assert/strict';
 import {
   classifyUrl, matchDomain, matchKeyword, searchQueryOf, normalizeDomain,
   isValidDomain, isDnrSafeDomain, validateDomainInput, normalizeKeyword,
-  effectiveLists, ALL_DEFAULT_DOMAINS, DEFAULT_DOMAINS, DEFAULT_KEYWORDS,
+  effectiveLists, getDefaultDomains, getDefaultDomainSet, hasDefaultDomain,
+  searchDefaultDomains, ADULT_TLDS, SUPPLEMENTAL_DOMAINS, BUILTIN_ALLOWLIST, DEFAULT_KEYWORDS,
   STEAM_DOMAINS, STEAM_KEYWORDS, isSteamDomain, isSteamDownloadUrl,
 } from '../src/lib/blocklist.js';
 
-const NEW_DOMAINS = [
+const SUPPLEMENTAL_CHECK_DOMAINS = [
   'vikacg.com', 'rou.video', 'cangku.moe', 'cagame.net', 'rdz4.xyz',
   'rou.pub', 'rouvb1.xyz', 'rouman5.com', 'roum29.xyz', 'static.ckslb.com',
+  'hsck.net', 'afrhsck.cc', 'hscangku.com', 'pdpkkyb.fdpbxiem.com', 'tlxreog.ydfyzaqd.com',
 ];
 
 const lists = effectiveLists({});
 
-test('默认名单没有重复、格式正确', () => {
-  assert.equal(new Set(ALL_DEFAULT_DOMAINS).size, ALL_DEFAULT_DOMAINS.length);
+test('默认名单没有重复、格式正确且完整接入社区大库', () => {
+  const allDefaults = getDefaultDomains();
+  assert.equal(new Set(allDefaults).size, allDefaults.length);
   assert.equal(new Set(DEFAULT_KEYWORDS).size, DEFAULT_KEYWORDS.length);
-  for (const d of ALL_DEFAULT_DOMAINS) assert.equal(normalizeDomain(d), d);
-  assert.ok(ALL_DEFAULT_DOMAINS.length > 100);
+  assert.ok(allDefaults.length > 6000, `期望内置域名 > 6000，实际 ${allDefaults.length}`);
   assert.ok(DEFAULT_KEYWORDS.length > 150);
+  for (const d of allDefaults) {
+    assert.equal(normalizeDomain(d), d, `未归一化: ${d}`);
+    assert.equal(isDnrSafeDomain(d), true, `非 DNR 安全域名: ${d}`);
+  }
+  for (const tld of ADULT_TLDS) assert.ok(hasDefaultDomain(tld), tld);
+  for (const d of SUPPLEMENTAL_DOMAINS) assert.ok(hasDefaultDomain(d), d);
+  // 社区库主流站点与高频镜像均已覆盖
+  for (const d of ['pornhub.com', 'missav.ai', 'missav.ws', 'missav.com', 'xvideos.com', 'jable.tv', 'netflav.com', 'supjav.com']) {
+    assert.ok(hasDefaultDomain(d), `缺少常见域名: ${d}`);
+  }
 });
 
-test('域名匹配含子域名，不误伤相似域名', () => {
-  assert.equal(matchDomain('www.pornhub.com', lists.domains), 'pornhub.com');
-  assert.equal(matchDomain('cn.pornhub.com', lists.domains), 'pornhub.com');
-  assert.equal(matchDomain('foo.xxx', lists.domains), 'xxx');
-  assert.equal(matchDomain('notpornhub.com.cn', lists.domains), null);
-  assert.equal(matchDomain('github.com', lists.domains), null);
+test('内部白名单层自动过滤上游误收站点与子域，且不剥夺用户手动添加权', () => {
+  assert.equal(new Set(BUILTIN_ALLOWLIST).size, BUILTIN_ALLOWLIST.length);
+  const suppSet = new Set(SUPPLEMENTAL_DOMAINS);
+  for (const d of BUILTIN_ALLOWLIST) {
+    assert.equal(normalizeDomain(d), d, `白名单未归一化: ${d}`);
+    assert.equal(isValidDomain(d), true, `白名单非标准域名: ${d}`);
+    assert.equal(suppSet.has(d), false, `白名单与补漏区冲突: ${d}`);
+    assert.equal(hasDefaultDomain(d), false, `白名单站点不应出现在内置默认库: ${d}`);
+    assert.equal(classifyUrl(`https://${d}/`, lists), null, `不应默认拦截白名单站点: ${d}`);
+    assert.equal(classifyUrl(`https://www.${d}/sub/page`, lists), null, `不应默认拦截白名单子域: ${d}`);
+  }
+  assert.equal(searchDefaultDomains('dlsite', new Set(), 20).total, 0);
+  assert.equal(searchDefaultDomains('safebooru', new Set(), 20).total, 0);
+  assert.equal(searchDefaultDomains('zerochan', new Set(), 20).total, 0);
+
+  // 用户主动加入个人黑名单时仍可正常生效
+  const userBlocked = effectiveLists({ customDomains: ['dlsite.com'] });
+  assert.equal(classifyUrl('https://www.dlsite.com/maniax/', userBlocked)?.kind, 'domain');
+});
+
+test('域名匹配含子域名，Set 与 Array 行为一致且不误伤相似域名', () => {
+  for (const target of [lists.domainSet, lists.domains]) {
+    assert.equal(matchDomain('www.pornhub.com', target), 'pornhub.com');
+    assert.equal(matchDomain('cn.pornhub.com', target), 'pornhub.com');
+    assert.equal(matchDomain('foo.xxx', target), 'xxx');
+    assert.equal(matchDomain('sub.missav.ai.', target), 'missav.ai');
+    assert.equal(matchDomain('notpornhub.com.cn', target), null);
+    assert.equal(matchDomain('github.com', target), null);
+    assert.equal(matchDomain('google.com', target), null);
+    assert.equal(matchDomain('bilibili.com', target), null);
+  }
+});
+
+test('searchDefaultDomains 支持片段搜索、完整网址归一化、已放行提示与上限截断', () => {
+  // 1. 片段搜索（限制上限）
+  const many = searchDefaultDomains('jav', new Set(), 20);
+  assert.equal(many.items.length, 20);
+  assert.ok(many.total > 20);
+
+  // 2. 粘贴完整网址 / 子域名直接命中主规则并排首位
+  const byUrl = searchDefaultDomains('https://www.missav.ai/cn/test', new Set(), 20);
+  assert.equal(byUrl.items[0], 'missav.ai');
+  assert.equal(byUrl.directRemoved, null);
+
+  // 3. 顶级域命中
+  const byTld = searchDefaultDomains('https://demo.xxx/page', new Set(), 20);
+  assert.equal(byTld.items[0], 'xxx');
+
+  // 4. 已放行站点不出现在活跃搜索结果中，并返回 directRemoved 提示
+  const removed = new Set(['pornhub.com']);
+  const hitRemoved = searchDefaultDomains('pornhub.com', removed, 20);
+  assert.ok(!hitRemoved.items.includes('pornhub.com'));
+  assert.equal(hitRemoved.directRemoved, 'pornhub.com');
+
+  // 5. 空查询返回空集（不平铺全库）
+  assert.deepEqual(searchDefaultDomains('   ', new Set(), 20), { items: [], total: 0, directRemoved: null });
 });
 
 test('normalizeDomain', () => {
@@ -70,10 +132,10 @@ test('关键词归一化去重与 Google 办公站点不误伤', () => {
   assert.equal(normalizeKeyword('  ＪＡＶ  '), 'jav');
   assert.equal(normalizeKeyword('本子   汉化'), '本子 汉化');
 
-  const dedup = effectiveLists({ customKeywords: ['JAV', 'My  Word', 'my word'], removedKeywords: ['PORN'] });
+  const dedup = effectiveLists({ customKeywords: ['JAV', 'My  Word', 'my word'], removedKeywords: ['HENTAI'] });
   assert.equal(dedup.keywords.filter((k) => k === 'jav').length, 1);
   assert.equal(dedup.keywords.filter((k) => k === 'my word').length, 1);
-  assert.ok(!dedup.keywords.includes('porn'));
+  assert.ok(!dedup.keywords.includes('hentai'));
 
   // Google 网页搜索正常命中，非搜索子域与地图路径放行
   assert.equal(searchQueryOf('https://google.co.jp/search?q=jav'), 'jav');
@@ -95,16 +157,45 @@ test('搜索词提取', () => {
   assert.equal(searchQueryOf('https://example.com/?q=porn'), null);
 });
 
-test('关键词：整词匹配，不误伤 java / javascript', () => {
+test('关键词：整词匹配，不误伤日常/泛概念词，精准拦截黄站与找片词', () => {
   assert.equal(matchKeyword('jav 推荐', DEFAULT_KEYWORDS), 'jav');
   assert.equal(matchKeyword('JAV', DEFAULT_KEYWORDS), 'jav');
   assert.equal(matchKeyword('java tutorial', DEFAULT_KEYWORDS), null);
   assert.equal(matchKeyword('javascript closure', DEFAULT_KEYWORDS), null);
   assert.equal(matchKeyword('今天的天气', DEFAULT_KEYWORDS), null);
-  assert.equal(matchKeyword('最新番号', DEFAULT_KEYWORDS), '番号');
+  assert.equal(matchKeyword('草榴 社区', DEFAULT_KEYWORDS), '草榴');
+  assert.equal(matchKeyword('色花堂 最新地址', DEFAULT_KEYWORDS), '色花堂');
+  assert.equal(matchKeyword('supjav hd', DEFAULT_KEYWORDS), 'supjav');
+  assert.equal(matchKeyword('av在线观看', DEFAULT_KEYWORDS), 'av在线');
+  assert.equal(matchKeyword('磁力 番号 下载', DEFAULT_KEYWORDS), '磁力 番号');
   assert.equal(matchKeyword('本子', ['本子 汉化']), null);
   assert.equal(matchKeyword('汉化 本子', ['本子 汉化']), '本子 汉化');
   assert.equal(matchKeyword('ＪＡＶ', DEFAULT_KEYWORDS), 'jav'); // 全角
+
+  // 日常高误伤泛词、正常站点/地名/人名词与网址式搜索词默认放行
+  const safeQueries = [
+    'category-porn github',
+    'how to quit porn',
+    'stable diffusion nsfw filter',
+    '色情减速带 chrome 扩展',
+    '宝马 r18 评测',
+    'steam 18禁 游戏 过滤',
+    '视频有码率限制',
+    '无码支付 教程',
+    'tokyo kyoto nozomi shinkansen',
+    'kemono friends anime',
+    'github cangku',
+    'hitomi singer',
+    'zerochan wallpaper',
+    'dlsite indie game',
+    '部队番号 查询',
+    'onlyfans business model',
+    'fansly news',
+    'rou.video',
+  ];
+  for (const q of safeQueries) {
+    assert.equal(matchKeyword(q, DEFAULT_KEYWORDS), null, `不应误伤日常搜索: ${q}`);
+  }
 });
 
 test('classifyUrl 综合', () => {
@@ -126,27 +217,25 @@ test('effectiveLists 应用自定义与移除', () => {
   assert.ok(l.keywords.includes('abc'));
 });
 
-test('新增默认域名在对应分组里，且子域名命中、相似域名不误伤', () => {
-  const hentai = new Set(DEFAULT_DOMAINS.hentai);
-  const mainstream = new Set(DEFAULT_DOMAINS.mainstream);
-  for (const d of ['vikacg.com', 'cangku.moe', 'cagame.net']) assert.ok(hentai.has(d), d);
-  for (const d of ['rou.video', 'rou.pub', 'rouvb1.xyz', 'rouman5.com', 'roum29.xyz', 'rdz4.xyz', 'static.ckslb.com']) assert.ok(mainstream.has(d), d);
-  assert.equal(new Set(ALL_DEFAULT_DOMAINS).size, ALL_DEFAULT_DOMAINS.length);
-  for (const d of NEW_DOMAINS) {
-    assert.ok(ALL_DEFAULT_DOMAINS.includes(d));
-    assert.equal(matchDomain(d, lists.domains), d);
-    assert.equal(matchDomain(`www.${d}`, lists.domains), d);
-    assert.equal(matchDomain(`cdn.${d}`, lists.domains), d);
+test('手写补漏域名与中文站在默认库生效，且子域名命中、相似域名不误伤', () => {
+  const defaultSet = getDefaultDomainSet();
+  for (const d of SUPPLEMENTAL_CHECK_DOMAINS) {
+    assert.ok(defaultSet.has(d), d);
+    assert.equal(matchDomain(d, lists.domainSet), d);
+    assert.equal(matchDomain(`www.${d}`, lists.domainSet), d);
+    assert.equal(matchDomain(`cdn.${d}`, lists.domainSet), d);
     assert.equal(classifyUrl(`https://${d}/watch`, lists).kind, 'domain');
-    assert.equal(matchDomain(`not${d}`, lists.domains), null);
+    assert.equal(matchDomain(`not${d}`, lists.domainSet), null);
   }
-  assert.equal(matchDomain('ckslb.com', lists.domains), null);
-  assert.equal(matchDomain('rou.video.example', lists.domains), null);
+  assert.equal(matchDomain('ckslb.com', lists.domainSet), null);
+  assert.equal(matchDomain('fdpbxiem.com', lists.domainSet), null);
+  assert.equal(matchDomain('rou.video.example', lists.domainSet), null);
   assert.equal(classifyUrl('https://www.google.com/search?q=static+site', lists), null);
   assert.equal(classifyUrl('https://www.google.com/search?q=golang+chan', lists), null);
   assert.equal(classifyUrl('https://www.google.com/search?q=dmm+multimeter', lists), null);
   assert.equal(classifyUrl('https://www.google.com/search?q=rou+recipe', lists), null);
-  assert.equal(classifyUrl('https://www.google.com/search?q=rou.video', lists)?.match, 'rou.video');
+  assert.equal(classifyUrl('https://www.google.com/search?q=rou.video', lists), null);
+  assert.equal(classifyUrl('https://rou.video/v/123', lists)?.kind, 'domain');
 });
 
 test('用户移除过的默认域名不会重新生效', () => {

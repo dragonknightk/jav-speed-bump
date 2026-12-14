@@ -1,6 +1,6 @@
 // chrome.storage.local 封装（仅在扩展环境中使用）
 import {
-  ALL_DEFAULT_DOMAINS, DEFAULT_KEYWORDS, effectiveLists,
+  hasDefaultDomain, DEFAULT_KEYWORDS, effectiveLists,
   normalizeDomain, isValidDomain, normalizeKeyword, normalizeSteamMode,
 } from './blocklist.js';
 
@@ -33,8 +33,9 @@ function withLock(name, fn) {
 
 export async function getSettings() {
   const { settings } = await area().get('settings');
-  const merged = { ...DEFAULT_SETTINGS, ...(settings || {}) };
-  merged.steamMode = normalizeSteamMode(merged);
+  const raw = settings || {};
+  const merged = { ...DEFAULT_SETTINGS, ...raw };
+  merged.steamMode = normalizeSteamMode(raw);
   merged.blockSteam = merged.steamMode !== 'off';
   return merged;
 }
@@ -131,10 +132,10 @@ export function addItem(type, raw) {
   return withLock('settings', async () => {
     const s = await getSettings();
     const value = type === 'domain' ? normalizeDomain(raw) : normalizeKeyword(raw);
-    if (!value || (type === 'domain' && !isValidDomain(value))) return { ok: false, error: 'invalid' };
+    if (!value || (type === 'domain' && !isValidDomain(value) && !hasDefaultDomain(value))) return { ok: false, error: 'invalid' };
     const customKey = type === 'domain' ? 'customDomains' : 'customKeywords';
     const removedKey = type === 'domain' ? 'removedDomains' : 'removedKeywords';
-    const isDefault = type === 'domain' ? ALL_DEFAULT_DOMAINS.includes(value) : DEFAULT_KEYWORDS.includes(value);
+    const isDefault = type === 'domain' ? hasDefaultDomain(value) : DEFAULT_KEYWORDS.includes(value);
     const norm = type === 'domain' ? (v) => v : normalizeKeyword;
     s[removedKey] = s[removedKey].filter((v) => norm(v) !== value);
     s.pendingRemovals = s.pendingRemovals.filter((p) => !(p.type === type && norm(p.value) === value));
@@ -180,7 +181,7 @@ function applyRemovalTo(s, p) {
     s.blockSteam = false;
   } else if (p.type === 'domain') {
     s.customDomains = s.customDomains.filter((v) => v !== p.value);
-    if (ALL_DEFAULT_DOMAINS.includes(p.value) && !s.removedDomains.includes(p.value)) {
+    if (hasDefaultDomain(p.value) && !s.removedDomains.includes(p.value)) {
       s.removedDomains.push(p.value);
     }
   } else {

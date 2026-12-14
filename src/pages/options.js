@@ -1,6 +1,7 @@
 import { h } from './ui/h.js';
 import {
-  DEFAULT_DOMAINS, DEFAULT_KEYWORDS, ALL_DEFAULT_DOMAINS,
+  DEFAULT_KEYWORDS, getDefaultDomains, hasDefaultDomain,
+  formatDomainLabel, matchDomain, normalizeDomain, searchDefaultDomains,
   validateDomainInput, normalizeKeyword,
 } from '../lib/blocklist.js';
 import { getSettings, addItem, setSteamMode, requestRemoval, cancelRemoval, applyDueRemovals } from '../lib/storage.js';
@@ -10,44 +11,41 @@ import { t, isEn, toggleLang, onLangChange } from '../lib/i18n.js';
 
 const $ = (id) => document.getElementById(id);
 
+const SEARCH_RESULT_LIMIT = 20;
+
 let settings;
-let showDomainDrawer = false;
 let showKwDrawer = false;
 const detectedOs = detectLockOs();
 let activeLockOs = detectedOs;
 
-function groupLabel(g) {
-  const map = {
-    custom: t('我添加的网站', 'My Custom Sites'),
-    jav: t('内置规则 · JAV 站点', 'Built-in · JAV Sites'),
-    hentai: t('内置规则 · 动漫 / 本子', 'Built-in · Hentai / Doujin'),
-    mainstream: t('内置规则 · 综合成人站点', 'Built-in · Mainstream Adult Sites'),
-    tld: t('内置规则 · 成人专用顶级域', 'Built-in · Adult TLDs'),
-  };
-  return map[g] || g;
+function displayDomain(d) {
+  return formatDomainLabel(d);
 }
 
 function applyStaticI18n() {
   document.title = t('防护设置 · 色情减速带', 'Settings · JAV Speed Bump');
   $('langBtn').textContent = isEn() ? '中文' : 'EN';
-  $('pageTitle').textContent = t('🚧 色情减速带 · 防护设置', '🚧 JAV Speed Bump · Settings');
+  $('pageTitle').textContent = t('色情减速带 · 防护设置', 'JAV Speed Bump · Settings');
   $('pageSub').textContent = t(
     '新增防护立即生效 · 解除需等 24h 冷静期或完成三组难题',
     'Protection activates immediately · Removal requires a 24h cooldown or 3 puzzles',
   );
-  $('statsBtn').textContent = t('📊 数据统计', '📊 Statistics');
-  $('pendingTitle').textContent = t('⏳ 冷静期解锁队列', '⏳ Cooldown Queue');
+  $('statsBtn').textContent = t('数据统计', 'Statistics');
+  $('pendingTitle').textContent = t('冷静期解锁队列', 'Cooldown Queue');
 
-  $('domainTitle').textContent = t('🌐 屏蔽网站', '🌐 Blocked Websites');
+  $('domainTitle').textContent = t('屏蔽网站', 'Blocked Websites');
   $('domainDesc').innerHTML = t(
     '输入主域名即可（如 <code>example.com</code>），子域名会自动一并拦截。',
     'Enter a root domain (e.g. <code>example.com</code>); all subdomains are covered automatically.',
   );
   $('domainInput').placeholder = t('输入要屏蔽的域名，如 example.com', 'Enter domain, e.g. example.com');
   $('domainAdd').textContent = t('添加网站', 'Add Site');
-  $('domainFilter').placeholder = t('搜索已生效的网站规则...', 'Search blocked domains...');
+  $('domainFilter').placeholder = t(
+    '搜索域名或粘贴网址查询...',
+    'Search domain or paste URL...',
+  );
 
-  $('kwTitle').textContent = t('🔍 搜索关键词拦截', '🔍 Blocked Search Keywords');
+  $('kwTitle').textContent = t('搜索关键词拦截', 'Blocked Search Keywords');
   $('kwDesc').textContent = t(
     '在主流搜索引擎与视频社交平台搜索时触发；多个词用空格分隔表示同时出现。',
     'Intercepts matching searches across major search engines and video platforms. Space-separated words match together.',
@@ -56,10 +54,10 @@ function applyStaticI18n() {
   $('kwAdd').textContent = t('添加关键词', 'Add Keyword');
   $('kwFilter').placeholder = t('搜索已生效的关键词规则...', 'Search blocked keywords...');
 
-  $('steamTitle').textContent = t('🎮 屏蔽 Steam', '🎮 Steam Protection');
+  $('steamTitle').textContent = t('屏蔽 Steam', 'Steam Protection');
 
-  $('lockTitle').textContent = t('🔒 防卸载保护', '🔒 Anti-Uninstall Lock');
-  $('downloadLock').textContent = t('📥 下载防卸载上锁工具', '📥 Download Lock Tool');
+  $('lockTitle').textContent = t('防卸载保护', 'Anti-Uninstall Lock');
+  $('downloadLock').textContent = t('下载防卸载上锁工具', 'Download Lock Tool');
   $('lockDesc').textContent = t(
     '开启后，浏览器扩展管理页中的「停用」与「移除」按钮将变灰锁定。',
     'Locks the "Disable" and "Remove" buttons on the browser extensions page so you cannot remove the extension on impulse.',
@@ -85,46 +83,107 @@ function isPending(type, v) {
 function itemRow(type, v) {
   const p = isPending(type, v);
   return h('div', { class: 'item' },
-    h('span', { class: 'v' }, type === 'domain' && DEFAULT_DOMAINS.tld.includes(v) ? `*.${v}` : v),
+    h('span', { class: 'v' }, type === 'domain' ? displayDomain(v) : v),
     p
       ? h('span', { class: 'tag amber' }, t(`${formatDuration(p.effectiveAt - Date.now())}后移除`, `Removes in ${formatDuration(p.effectiveAt - Date.now())}`))
       : h('button', { class: 'danger', onclick: () => askRemove(type, v) }, t('移除', 'Remove')));
 }
 
+async function reblockBuiltin(d) {
+  const r = await addItem('domain', d);
+  const msg = $('domainMsg');
+  msg.className = r.ok ? 'msg ok' : 'msg err';
+  msg.textContent = r.ok
+    ? t(`✓ 已重新封锁「${displayDomain(d)}」，防护立即生效`, `✓ Re-blocked "${displayDomain(d)}" (active immediately)`)
+    : t('操作失败，请重试', 'Action failed, please try again');
+  await load();
+}
+
 function renderDomains() {
-  const q = $('domainFilter').value.trim().toLowerCase();
+  const allDefaults = getDefaultDomains();
   const removed = new Set(settings.removedDomains);
-  const custom = settings.customDomains.filter((d) => !removed.has(d) && !ALL_DEFAULT_DOMAINS.includes(d));
-  let total = custom.length;
-  for (const list of Object.values(DEFAULT_DOMAINS)) {
-    for (const d of list) if (!removed.has(d)) total++;
-  }
+  const custom = settings.customDomains.filter((d) => !removed.has(d) && !hasDefaultDomain(d));
+  const removedBuiltin = settings.removedDomains.filter((d) => hasDefaultDomain(d));
+  const activeBuiltinCount = allDefaults.length - removedBuiltin.length;
+  const total = activeBuiltinCount + custom.length;
 
-  $('domainCountLabel').textContent = t(
-    `已生效网站规则 (${total})`,
-    `Active Website Rules (${total})`,
+  $('domainCountTag').textContent = t(
+    `已防护 ${total.toLocaleString('en-US')} 站`,
+    `${total.toLocaleString('en-US')} Protected`,
   );
-  $('domainToggleBtn').textContent = showDomainDrawer
-    ? t('收起规则库', 'Hide Rules')
-    : t('查看规则库', 'View Rules');
-  $('domainDrawerBody').hidden = !showDomainDrawer;
 
-  if (!showDomainDrawer) return;
+  // 1. 我添加的网站（直接展示，无数据时隐藏）
+  $('customDomainBox').hidden = custom.length === 0;
+  if (custom.length) {
+    $('customDomainTitle').textContent = t(`我添加的网站 (${custom.length})`, `My Custom Sites (${custom.length})`);
+    $('domainList').replaceChildren(...custom.map((d) => itemRow('domain', d)));
+  } else {
+    $('domainList').replaceChildren();
+  }
 
-  const groups = [['custom', custom], ...Object.entries(DEFAULT_DOMAINS)];
-  const out = [];
-  for (const [g, list] of groups) {
-    const items = list.filter((d) => !removed.has(d) && (!q || d.includes(q)));
-    if (!items.length) continue;
-    out.push(
-      h('div', { class: 'group' }, `${groupLabel(g)} (${items.length})`),
-      ...items.map((d) => itemRow('domain', d)),
+  // 2. 已放行的内置网站（仅当用户移除过内置站时出现，支持一键重新封锁）
+  $('removedDomainBox').hidden = removedBuiltin.length === 0;
+  if (removedBuiltin.length) {
+    $('removedDomainTitle').textContent = t(
+      `已放行的内置网站 (${removedBuiltin.length})`,
+      `Unblocked Built-in Sites (${removedBuiltin.length})`,
     );
+    $('removedDomainList').replaceChildren(...removedBuiltin.map((d) => h('div', { class: 'item' },
+      h('span', { class: 'v' }, displayDomain(d)),
+      h('button', { class: 'calm', onclick: () => reblockBuiltin(d) }, t('重新封锁', 'Re-block')))));
+  } else {
+    $('removedDomainList').replaceChildren();
   }
-  if (!out.length) {
-    out.push(h('div', { class: 'item muted small' }, t('没有匹配的网站规则', 'No matching domain rules')));
+
+  // 3. 内置成人站点防护库（仅按搜索按需展示，不平铺 6000+ 站点）
+  $('builtinDomainTitle').textContent = t(
+    `内置成人站点防护库 · 已生效 ${activeBuiltinCount.toLocaleString('en-US')} 项`,
+    `Built-in Adult Blocklist · ${activeBuiltinCount.toLocaleString('en-US')} active`,
+  );
+  const q = $('domainFilter').value.trim();
+  const resEl = $('builtinDomainList');
+  const capEl = $('builtinDomainCap');
+  if (!q) {
+    resEl.hidden = true;
+    capEl.hidden = true;
+    resEl.replaceChildren();
+    capEl.textContent = '';
+    return;
   }
-  $('domainList').replaceChildren(...out);
+
+  resEl.hidden = false;
+  const { items, total: matchedTotal, directRemoved } = searchDefaultDomains(q, removed, SEARCH_RESULT_LIMIT);
+  const out = [];
+  if (directRemoved) {
+    out.push(h('div', { class: 'item muted small' }, t(
+      `「${displayDomain(directRemoved)}」当前已放行，可在上方「已放行的内置网站」中一键重新封锁`,
+      `"${displayDomain(directRemoved)}" is currently unblocked — use "Re-block" above to restore it`,
+    )));
+  }
+  if (items.length) {
+    out.push(...items.map((d) => itemRow('domain', d)));
+  } else if (!directRemoved) {
+    const norm = normalizeDomain(q);
+    const customHit = norm ? matchDomain(norm, new Set(custom)) : null;
+    out.push(h('div', { class: 'item muted small' }, customHit
+      ? t(
+        `内置库未收录，但已在上方「我添加的网站」中生效（命中 ${customHit}）`,
+        `Not in built-in list, but already active in "My Custom Sites" (matched ${customHit})`,
+      )
+      : t(`内置防护库中未找到「${q}」`, `No built-in rule matching "${q}"`)));
+  }
+  resEl.replaceChildren(...out);
+
+  if (matchedTotal > items.length) {
+    capEl.hidden = false;
+    capEl.textContent = t(
+      `仅显示前 ${items.length} 条（共命中 ${matchedTotal} 条），输入更完整的域名可精确筛选`,
+      `Showing first ${items.length} of ${matchedTotal} matches — enter a more specific domain to narrow down`,
+    );
+  } else {
+    capEl.hidden = true;
+    capEl.textContent = '';
+  }
 }
 
 function renderKeywords() {
@@ -200,7 +259,7 @@ function renderSteam() {
           `Turns off in ${formatDuration(p.effectiveAt - Date.now())}`,
         )),
         h('button', {
-          class: 'primary',
+          class: 'calm',
           onclick: async () => { await cancelRemoval(p.id); await load(); },
         }, t('取消关闭，继续保持', 'Keep Protected')),
       );
@@ -217,12 +276,12 @@ function renderSteam() {
   const dlBox = h('div', { class: 'mode-box' + (mode === 'download' ? ' current' : '') },
     h('div', {},
       h('div', { class: 'mode-hd' },
-        h('b', {}, t('🟡 轻量级 · 仅拦截客户端下载', '🟡 Light · Block Client Download Only')),
+        h('b', {}, t('轻量级 · 仅拦截客户端下载', 'Light · Block Client Download Only')),
         mode === 'download'
           ? h('span', { class: 'tag green' }, t('✓ 当前生效', '✓ Active'))
           : (mode === 'off'
             ? h('button', {
-              class: 'primary',
+              class: 'soft',
               onclick: async () => { await setSteamMode('download'); await load(); },
             }, t('开启此档位', 'Enable'))
             : null)),
@@ -235,11 +294,11 @@ function renderSteam() {
   const fullBox = h('div', { class: 'mode-box' + (mode === 'full' ? ' current' : '') },
     h('div', {},
       h('div', { class: 'mode-hd' },
-        h('b', {}, t('🔴 严格级 · 全面封锁 Steam', '🔴 Strict · Block Entire Steam')),
+        h('b', {}, t('严格级 · 全面封锁 Steam', 'Strict · Block Entire Steam')),
         mode === 'full'
           ? h('span', { class: 'tag green' }, t('✓ 当前生效', '✓ Active'))
           : h('button', {
-            class: mode === 'download' ? 'primary' : '',
+            class: mode === 'download' ? 'soft' : '',
             onclick: async () => { await setSteamMode('full'); await load(); },
           }, mode === 'download' ? t('升级为全面封锁', 'Upgrade to Full Block') : t('开启此档位', 'Enable'))),
       h('p', { class: 'mode-desc' }, t(
@@ -256,11 +315,11 @@ function renderLock() {
   $('lockOsTabs').replaceChildren(
     h('button', {
       class: !isMac ? 'active' : '',
-      onclick: () => { activeLockOs = 'win'; renderLock(); },
+      onclick: () => { if (activeLockOs !== 'win') { activeLockOs = 'win'; $('lockMsg').hidden = true; renderLock(); } },
     }, 'Windows'),
     h('button', {
       class: isMac ? 'active' : '',
-      onclick: () => { activeLockOs = 'mac'; renderLock(); },
+      onclick: () => { if (activeLockOs !== 'mac') { activeLockOs = 'mac'; $('lockMsg').hidden = true; renderLock(); } },
     }, 'macOS'),
   );
 
@@ -303,9 +362,10 @@ function renderPending() {
   const list = settings.pendingRemovals;
   $('pendingPanel').hidden = !list.length;
   $('pending').replaceChildren(...list.map((p) => {
+    const shown = p.type === 'domain' ? displayDomain(p.value) : p.value;
     const label = p.type === 'steam'
-      ? t('🎮 Steam 专项封锁', '🎮 Steam Protection')
-      : `${p.type === 'domain' ? t('网站', 'Site') : t('关键词', 'Keyword')}「${p.value}」`;
+      ? t('Steam 专项封锁', 'Steam Protection')
+      : (p.type === 'domain' ? t(`网站「${shown}」`, `Site "${shown}"`) : t(`关键词「${shown}」`, `Keyword "${shown}"`));
     const actionVerb = p.type === 'steam' ? t('关闭', 'turn off') : t('移除', 'remove');
     return h('div', { class: 'pending-item' },
       h('div', { class: 'pending-info' },
@@ -317,7 +377,7 @@ function renderPending() {
       h('div', { class: 'pending-btns' },
         h('button', { onclick: () => unlockNow(p) }, t(`现在做题，立即${actionVerb}`, 'Solve Puzzles Now')),
         h('button', {
-          class: 'primary',
+          class: 'calm',
           onclick: async () => { await cancelRemoval(p.id); await load(); },
         }, t('取消申请，继续封锁', 'Keep Protected'))));
   }));
@@ -342,9 +402,10 @@ function askRemove(type, value) {
     bg.remove();
   };
   const isSteam = type === 'steam';
+  const shown = type === 'domain' ? displayDomain(value) : value;
   const titleText = isSteam
     ? t('确认要关闭「Steam 封锁」？', 'Turn off Steam Protection?')
-    : t(`确认要移除「${value}」？`, `Remove "${value}"?`);
+    : t(`确认要移除「${shown}」？`, `Remove "${shown}"?`);
   const descText = t(
     '解除防护需等待 24 小时冷静期，或当场完成三组高难度题。如果只是此刻有点无聊，不妨先去喝杯水。',
     'Removing protection requires a 24h cooldown or solving 3 hard puzzles right now. If this is just a passing urge, grab a glass of water first.',
@@ -359,7 +420,7 @@ function askRemove(type, value) {
     h('div', { class: 'modal-actions' },
       h('button', { onclick: async () => { await requestRemoval(type, value); close(); await load(); } }, waitBtnText),
       h('button', { onclick: async () => { const p = await requestRemoval(type, value); close(); unlockNow(p); } }, nowBtnText),
-      h('button', { class: 'primary', onclick: close }, keepBtnText))));
+      h('button', { class: 'calm', onclick: close }, keepBtnText))));
   bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
   document.addEventListener('keydown', onKey);
   document.body.append(bg);
@@ -373,18 +434,26 @@ async function add(type) {
     const check = validateDomainInput(raw);
     if (!check.ok) {
       msg.className = 'msg err';
-      msg.textContent = check.reason === 'no_dot'
-        ? t(
-          '请输入包含后缀的完整域名（如 example.com）；若想按词拦截搜索，请添加到下方「搜索关键词拦截」',
-          'Enter a full domain with suffix (e.g. example.com). To block search terms, add them under Blocked Search Keywords below.',
-        )
-        : t('域名格式不正确，请输入如 example.com 的有效域名', 'Invalid domain format (e.g. example.com)');
+      msg.textContent = check.reason === 'empty'
+        ? t('请输入要屏蔽的域名，如 example.com', 'Enter a domain, e.g. example.com')
+        : (check.reason === 'no_dot'
+          ? t(
+            '请输入包含后缀的完整域名（如 example.com）；若想按词拦截搜索，请添加到下方「搜索关键词拦截」',
+            'Enter a full domain with suffix (e.g. example.com). To block search terms, add them under Blocked Search Keywords below.',
+          )
+          : t('域名格式不正确，请输入如 example.com 的有效域名', 'Invalid domain format (e.g. example.com)'));
       return;
     }
     const d = check.domain;
-    if (ALL_DEFAULT_DOMAINS.includes(d) && !settings.removedDomains.includes(d) && !isPending('domain', d)) {
+    if (hasDefaultDomain(d) && !settings.removedDomains.includes(d) && !isPending('domain', d)) {
       msg.className = 'msg ok';
-      msg.textContent = t(`✓ 「${d}」已在内置规则库中生效，无需重复添加`, `✓ "${d}" is already active in the built-in rules`);
+      msg.textContent = t(`✓ 「${d}」已在内置防护库中生效，无需重复添加`, `✓ "${d}" is already active in the built-in blocklist`);
+      input.value = '';
+      return;
+    }
+    if (settings.customDomains.includes(d) && !settings.removedDomains.includes(d) && !isPending('domain', d)) {
+      msg.className = 'msg ok';
+      msg.textContent = t(`✓ 「${d}」已在你的自定义名单中生效，无需重复添加`, `✓ "${d}" is already active in your custom sites`);
       input.value = '';
       return;
     }
@@ -414,9 +483,29 @@ async function add(type) {
   await load();
 }
 
+const sp = new URLSearchParams(location.search);
+function renderBanner() {
+  if (sp.get('unlocked')) {
+    const val = sp.get('unlocked');
+    $('banner').replaceChildren(h('div', { class: 'panel msg ok' },
+      t(`✓ 已解除封锁：「${val}」`, `✓ Unlocked: "${val}"`)));
+  } else if (sp.get('welcome')) {
+    $('banner').replaceChildren(h('div', { class: 'panel' },
+      h('b', {}, t('✓ 色情减速带已就绪 · ', '✓ JAV Speed Bump is active · ')),
+      t(
+        '默认规则库已开始生效。你可在下方按需开启「屏蔽 Steam」，或下载「防卸载上锁工具」锁定插件。',
+        'Default blocklists are now active. You can enable Steam protection or download the Anti-Uninstall Lock tool below.',
+      )));
+  }
+}
+
 $('langBtn').addEventListener('click', toggleLang);
 onLangChange(() => {
   applyStaticI18n();
+  renderBanner();
+  $('domainMsg').textContent = '';
+  $('kwMsg').textContent = '';
+  $('lockMsg').hidden = true;
   if (settings) render();
 });
 
@@ -425,10 +514,6 @@ $('kwAdd').addEventListener('click', () => add('keyword'));
 $('domainInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') add('domain'); });
 $('kwInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') add('keyword'); });
 
-$('domainToggleBtn').addEventListener('click', () => {
-  showDomainDrawer = !showDomainDrawer;
-  renderDomains();
-});
 $('kwToggleBtn').addEventListener('click', () => {
   showKwDrawer = !showKwDrawer;
   renderKeywords();
@@ -458,20 +543,7 @@ $('downloadLock').addEventListener('click', () => {
 });
 
 applyStaticI18n();
-
-const sp = new URLSearchParams(location.search);
-if (sp.get('unlocked')) {
-  $('banner').replaceChildren(h('div', { class: 'panel msg ok' },
-    t(`✓ 已解除封锁：「${sp.get('unlocked')}」`, `✓ Unlocked: "${sp.get('unlocked')}"`)));
-}
-if (sp.get('welcome')) {
-  $('banner').replaceChildren(h('div', { class: 'panel' },
-    h('b', {}, t('✓ 色情减速带已就绪 · ', '✓ JAV Speed Bump is active · ')),
-    t(
-      '默认规则库已开始生效。你可在下方按需开启「屏蔽 Steam」，或下载「防卸载上锁工具」锁定插件。',
-      'Default blocklists are now active. You can enable Steam protection or download the Anti-Uninstall Lock tool below.',
-    )));
-}
+renderBanner();
 
 chrome.storage.onChanged.addListener((c) => { if (c.settings) load(); });
 load();

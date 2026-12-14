@@ -4,7 +4,7 @@ import * as nonogram from './ui/nonogram-ui.js';
 import * as arithmetic from './ui/arithmetic-ui.js';
 import * as twentyfour from './ui/twentyfour-ui.js';
 import { computeDifficulty, paramsFor, bonusLevelFor, UNLOCK_MIN_LEVEL } from '../lib/difficulty.js';
-import { isSteamDomain, isSteamDownloadUrl } from '../lib/blocklist.js';
+import { isSteamDomain, isSteamDownloadUrl, formatDomainLabel } from '../lib/blocklist.js';
 import { getLogs, addLog, updateLog, applyRemovalNow, getSettings, markGateTabActive, clearGateTabActive } from '../lib/storage.js';
 import { makeRng } from '../puzzles/rng.js';
 import { urgePhaseLabel, urgeSvg } from '../lib/urge.js';
@@ -44,19 +44,20 @@ let resetToastTimer = null;
 let resetToastFadeTimer = null;
 
 function renderHeaderSub() {
-  $('headline').textContent = t('🚧 色情减速带', '🚧 JAV Speed Bump');
+  $('headline').textContent = t('色情减速带', 'JAV Speed Bump');
   if (mode === 'unlock') {
     if (!pendingItem) return;
     if (pendingItem.type === 'steam') {
       $('sub').textContent = t(
-        '🔓 正在关闭 Steam 封锁 · 关闭后等待 24 小时自动生效',
-        '🔓 Disabling Steam Protection · Or wait for the 24h cooldown',
+        '正在关闭 Steam 封锁 · 关闭后等待 24 小时自动生效',
+        'Disabling Steam Protection · Or wait for the 24h cooldown',
       );
     } else {
       const typeName = pendingItem.type === 'domain' ? t('网站', 'site') : t('关键词', 'keyword');
+      const shown = pendingItem.type === 'domain' ? formatDomainLabel(pendingItem.value) : pendingItem.value;
       $('sub').textContent = t(
-        `🔓 正在解除屏蔽 · ${pendingItem.value} · 关闭后等待 24 小时自动生效`,
-        `🔓 Unlocking ${typeName} "${pendingItem.value}" · Or wait for the 24h cooldown`,
+        `正在解除屏蔽 · ${shown} · 关闭后等待 24 小时自动生效`,
+        `Unlocking ${typeName} "${shown}" · Or wait for the 24h cooldown`,
       );
     }
     return;
@@ -65,19 +66,19 @@ function renderHeaderSub() {
   if (currentKind === 'steam') {
     if (isSteamDl || currentMatch === 'Steam Client Download') {
       $('sub').textContent = t(
-        '🎮 已拦截 Steam 客户端下载 · 先完成三组逻辑题冷静一下',
-        '🎮 Steam Client Download Intercepted · Take 10 minutes to cool down',
+        '🛑 已拦截 Steam 客户端下载 · 先完成三组逻辑题冷静一下',
+        '🛑 Steam Client Download Intercepted · Take 10 minutes to cool down',
       );
     } else {
       $('sub').textContent = t(
-        `🎮 已触发 Steam 封锁 · ${targetHost || currentMatch}`,
-        `🎮 Steam Protection Triggered · ${targetHost || currentMatch}`,
+        `🛑 已触发 Steam 封锁 · ${targetHost || currentMatch}`,
+        `🛑 Steam Protection Triggered · ${targetHost || currentMatch}`,
       );
     }
   } else if (currentKind === 'keyword') {
     $('sub').textContent = t(
-      `🔍 已拦截敏感搜索 · 命中关键词「${currentMatch}」`,
-      `🔍 Search Intercepted · Keyword "${currentMatch}"`,
+      `🛑 已拦截敏感搜索 · 命中关键词「${currentMatch}」`,
+      `🛑 Search Intercepted · Keyword "${currentMatch}"`,
     );
   } else {
     $('sub').textContent = t(
@@ -96,21 +97,24 @@ function applyStaticI18n() {
   $('urgeEnd').textContent = t('15 分钟', '15 min');
 
   const rules = [
-    ['🧠', t('专注逻辑解题', 'Focus on puzzles'), t('让冲动自然回落', 'to let the urge fade')],
-    ['🔄', t('切屏或最小化', 'Switch or minimize'), t('将自动重置题组', 'resets the puzzles')],
-    ['🛡️', t('随时关闭本页', 'Closing this tab'), t('同样算战胜冲动', 'still counts as a win')],
+    [t('专注逻辑解题', 'Focus on puzzles'), t('让冲动自然回落', 'to let the urge fade')],
+    [t('切屏或最小化', 'Switch or minimize'), t('将自动重置题组', 'resets the puzzles')],
   ];
   const sep = isEn() ? ' ' : '';
   $('rulesCard').replaceChildren(
     h('div', { class: 'rules-title' }, t('关卡机制', 'Gate Rules')),
-    ...rules.map(([ico, p1, p2]) =>
+    ...rules.map(([p1, p2]) =>
       h('div', { class: 'rule-item' },
-        h('span', { class: 'rule-ico' }, ico),
         h('span', { class: 'rule-text' },
           h('span', { class: 'rule-p1' }, p1),
           sep,
           h('span', { class: 'rule-p2' }, p2)))),
   );
+  const exitBtn = $('calmExit');
+  if (exitBtn) {
+    exitBtn.hidden = mode !== 'trigger';
+    exitBtn.textContent = t('我已清醒，关闭此页', "I'm Clear-Headed — Close Tab");
+  }
   renderHeaderSub();
   renderNotice();
   if (resetToastVisible) renderResetToastEl();
@@ -144,7 +148,7 @@ function hideResetToast() {
 
 function renderResetToastEl() {
   const el = h('div', { class: 'reset-toast', onclick: () => hideResetToast() },
-    h('span', { class: 'toast-ico' }, '🔄'),
+    h('span', { class: 'toast-ico' }, '↺'),
     h('span', {}, t('由于刚才离开页面，已自动更换新题组', 'Puzzles were reset because you left the page')));
   $('toast').replaceChildren(el);
 }
@@ -164,7 +168,7 @@ function renderNotice() {
       h('div', { class: 'bonus-banner' },
         h('div', { class: 'bonus-top' },
           h('div', { class: 'bonus-head' },
-            h('span', { class: 'bonus-fire' }, '🔥'),
+            h('span', { class: 'bonus-fire' }, '★'),
             h('b', {}, t('太强了，已完成 99%！就差最后一道「终局收官题」', '99% Done! Just One Final Push to Lock In Your Win'))),
           h('span', { class: 'bonus-pct' }, '99%')),
         h('div', { class: 'bonus-bar' }, h('div', { class: 'bonus-bar-fill' })),
@@ -206,22 +210,32 @@ function renderSteps() {
     const cls = 'step'
       + (i < step ? ' done' : i === step ? ' active' : '')
       + (isBonusStep ? ' bonus' : '');
-    const text = isBonusStep
-      ? t(`${i < step ? '✓ ' : '★ '}最后一道 · ${label}`, `${i < step ? '✓ ' : '★ '}Final · ${label}`)
-      : t(`${i < step ? '✓ ' : ''}第 ${i + 1} 组 · ${label}`, `${i < step ? '✓ ' : ''}Stage ${i + 1} · ${label}`);
-    return h('div', { class: cls }, text);
+    const longPre = isBonusStep
+      ? t(`${i < step ? '✓ ' : '★ '}最后一道 · `, `${i < step ? '✓ ' : '★ '}Final · `)
+      : t(`${i < step ? '✓ ' : ''}第 ${i + 1} 组 · `, `${i < step ? '✓ ' : ''}Stage ${i + 1} · `);
+    const shortPre = isBonusStep
+      ? (i < step ? '✓ ' : '★ ')
+      : (i < step ? '✓ ' : `${i + 1}. `);
+    return h('div', { class: cls },
+      h('span', { class: 'step-long' }, longPre),
+      h('span', { class: 'step-short' }, shortPre),
+      label);
   }));
 }
 
 function renderIntro(mod) {
   const ruleText = mod.getRule ? mod.getRule() : mod.rule;
-  const keysList = mod.getKeys ? mod.getKeys() : mod.keys;
+  const keysList = (mod.getKeys ? mod.getKeys() : mod.keys) || [];
   const ruleLine = h('div', { class: 'intro-rule' },
     h('kbd', {}, t('目标', 'Goal')),
     h('span', {}, ruleText));
-  const keysLine = h('div', { class: 'intro-keys' },
-    ...keysList.map(([k, v]) => h('span', { class: 'key-item' }, h('kbd', {}, k), h('span', {}, v))));
-  $('pintro').replaceChildren(ruleLine, keysLine);
+  if (keysList.length) {
+    const keysLine = h('div', { class: 'intro-keys' },
+      ...keysList.map(([k, v]) => h('span', { class: 'key-item' }, h('kbd', {}, k), h('span', {}, v))));
+    $('pintro').replaceChildren(ruleLine, keysLine);
+  } else {
+    $('pintro').replaceChildren(ruleLine);
+  }
 }
 
 function refreshCurrentStepChrome() {
@@ -250,7 +264,7 @@ function mountStep() {
   const p = paramsFor(activeLevel)[order[step]];
   destroy = mod.mount(stage, p, () => {
     step++;
-    if (step === 3 && hasBonus && !inBonus && bonusType) {
+    if (mode === 'trigger' && step === 3 && hasBonus && !inBonus && bonusType) {
       inBonus = true;
       clearResetToast();
       order = [...order, bonusType];
@@ -270,7 +284,7 @@ function restart(isLeaveReset = false) {
   const session = pickSession();
   order = session.main;
   bonusType = session.bonus;
-  hasBonus = session.triggerBonus;
+  hasBonus = mode === 'trigger' && session.triggerBonus;
   inBonus = false;
   step = 0;
   clearResetToast();
@@ -292,7 +306,7 @@ async function done() {
     const pid = params.get('pid');
     sessionStorage.removeItem(unlockSessionKey(pid));
     const p = await applyRemovalNow(pid);
-    const unlockedLabel = p ? (p.type === 'steam' ? 'Steam' : p.value) : '';
+    const unlockedLabel = p ? (p.type === 'steam' ? 'Steam' : (p.type === 'domain' ? formatDomainLabel(p.value) : p.value)) : '';
     location.replace(chrome.runtime.getURL(`src/pages/options.html?unlocked=${encodeURIComponent(unlockedLabel)}`));
     return;
   }
@@ -336,6 +350,17 @@ document.addEventListener('visibilitychange', () => {
   } else if (document.visibilityState === 'visible' && resetToastPending) {
     showResetToast();
   }
+});
+
+$('calmExit')?.addEventListener('click', async () => {
+  finished = true;
+  clearResetToast();
+  destroy();
+  await clearGateTabActive(currentTabId).catch(() => {});
+  sessionStorage.removeItem(sessionKey());
+  const tab = await chrome.tabs.getCurrent().catch(() => null);
+  if (tab?.id !== undefined) chrome.tabs.remove(tab.id);
+  else window.close();
 });
 
 $('langBtn').addEventListener('click', toggleLang);

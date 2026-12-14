@@ -2,7 +2,15 @@
 
 const STORE_EXT_ID = 'jlojhodaahihefilcenmaiopkkjkekmb';
 const UPDATE_URL = 'https://clients2.google.com/service/update2/crx';
-const VERSION = '0.7.3';
+const FALLBACK_VERSION = '0.8.0';
+
+function currentVersion() {
+  try {
+    return (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.()?.version) || FALLBACK_VERSION;
+  } catch {
+    return FALLBACK_VERSION;
+  }
+}
 
 /** 自动识别当前操作系统：'mac' | 'win' */
 export function detectLockOs() {
@@ -51,7 +59,7 @@ export function buildLockBat() {
     ') > "%UNINSTALL_CMD%"',
     '',
     'reg add "%UNINSTALL_KEY%" /v "DisplayName" /t REG_SZ /d "JAV Speed Bump Policy Lock" /f >nul',
-    `reg add "%UNINSTALL_KEY%" /v "DisplayVersion" /t REG_SZ /d "${VERSION}" /f >nul`,
+    `reg add "%UNINSTALL_KEY%" /v "DisplayVersion" /t REG_SZ /d "${currentVersion()}" /f >nul`,
     'reg add "%UNINSTALL_KEY%" /v "Publisher" /t REG_SZ /d "JAV Speed Bump" /f >nul',
     'reg add "%UNINSTALL_KEY%" /v "InstallLocation" /t REG_SZ /d "%INSTALL_DIR%" /f >nul',
     'reg add "%UNINSTALL_KEY%" /v "UninstallString" /t REG_SZ /d "powershell.exe -NoProfile -WindowStyle Hidden -Command \\"Start-Process cmd.exe -ArgumentList \'/c \\"\\"%UNINSTALL_CMD%\\"\\"\' -Verb RunAs\\"" /f >nul',

@@ -3,6 +3,12 @@
   border-bottom: 1px solid var(--line);
   margin-bottom: 14px;
 }
+.blocked-hd > .row {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.blocked-hd h1 { min-width: 0; }
+.blocked-hd #langBtn { flex-shrink: 0; }
 .blocked-hd p { margin: 6px 0 0; font-size: 14px; }
 
 .panel {
@@ -56,9 +62,9 @@
   border-radius: 9px;
 }
 .reasons button.sel {
-  border-color: var(--accent);
-  background: rgba(245, 179, 1, 0.16);
-  color: #ffd86b;
+  border-color: var(--accent2);
+  background: var(--accent2-dim);
+  color: #6ee7b7;
   font-weight: 600;
 }
 

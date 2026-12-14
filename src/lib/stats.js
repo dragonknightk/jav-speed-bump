@@ -1,7 +1,21 @@
 import { dayKey } from './time.js';
 import { REASONS } from './reasons.js';
 
-const DAY = 86400000;
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
+
+/** 对数阶梯永久里程碑（前期密、后期稳；90 天后每 +30 天无限延展） */
+export const MILESTONES = [
+  { key: '1h', ms: 1 * HOUR, label: '1 小时', labelEn: '1h' },
+  { key: '6h', ms: 6 * HOUR, label: '6 小时', labelEn: '6h' },
+  { key: '1d', ms: 1 * DAY, label: '1 天', labelEn: '1d' },
+  { key: '3d', ms: 3 * DAY, label: '3 天', labelEn: '3d' },
+  { key: '7d', ms: 7 * DAY, label: '7 天', labelEn: '7d' },
+  { key: '14d', ms: 14 * DAY, label: '14 天', labelEn: '14d' },
+  { key: '30d', ms: 30 * DAY, label: '30 天', labelEn: '30d' },
+  { key: '60d', ms: 60 * DAY, label: '60 天', labelEn: '60d' },
+  { key: '90d', ms: 90 * DAY, label: '90 天', labelEn: '90d' },
+];
 
 export function byDay(logs, days = 30, now = Date.now()) {
   const out = [];
@@ -55,6 +69,64 @@ export function streaks(logs, now = Date.now(), since = null) {
   let prev = start;
   for (const t of ts) { longest = Math.max(longest, t - prev); prev = t; }
   return { current, longest };
+}
+
+/** 计算当前平稳时长所处里程碑区间、进度（0..1）以及历史上已永久点亮的阶梯 */
+export function milestoneProgress(currentMs, longestMs = currentMs) {
+  const cur = Math.max(0, currentMs);
+  const best = Math.max(cur, longestMs || 0);
+  let achieved = null;
+  let next = null;
+  let prevMs = 0;
+
+  for (const m of MILESTONES) {
+    if (cur >= m.ms) {
+      achieved = m;
+      prevMs = m.ms;
+    } else {
+      next = m;
+      break;
+    }
+  }
+  if (!next) {
+    const step = 30 * DAY;
+    const block = Math.floor(cur / step);
+    const prevDays = block * 30;
+    const nextDays = (block + 1) * 30;
+    prevMs = prevDays * DAY;
+    achieved = prevDays === 90
+      ? MILESTONES[MILESTONES.length - 1]
+      : { key: `${prevDays}d`, ms: prevMs, label: `${prevDays} 天`, labelEn: `${prevDays}d` };
+    next = { key: `${nextDays}d`, ms: nextDays * DAY, label: `${nextDays} 天`, labelEn: `${nextDays}d` };
+  }
+
+  const span = Math.max(1, next.ms - prevMs);
+  const pct = Math.max(0, Math.min(1, (cur - prevMs) / span));
+  const milestones = MILESTONES.map((m) => ({
+    ...m,
+    unlocked: best >= m.ms,
+    active: cur >= m.ms,
+    current: m.key === next.key,
+  }));
+  const unlockedCount = milestones.filter((m) => m.unlocked).length;
+  return {
+    achieved,
+    next,
+    pct,
+    remainingMs: Math.max(0, next.ms - cur),
+    milestones,
+    unlockedCount,
+  };
+}
+
+/** 追踪窗口内（最多近 30 天，不超过安装以来的真实天数）零触发平稳天数 */
+export function cleanDays(logs, days = 30, now = Date.now(), since = null) {
+  const series = byDay(logs, days, now);
+  const startKey = since ? dayKey(since) : null;
+  const tracked = startKey ? series.filter((d) => d.key >= startKey) : series;
+  const win = tracked.length ? tracked : series.slice(-1);
+  const clean = win.filter((d) => d.count === 0).length;
+  return { clean, total: win.length };
 }
 
 export function summary(logs, now = Date.now(), activeIds = null) {

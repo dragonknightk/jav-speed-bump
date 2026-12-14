@@ -76,7 +76,11 @@ export function urgeSvg(min, clock = 0, W = 320, H = 118) {
   const tyCenter = Math.max(10, nyNum + uy * 16);
   const textY = (tyCenter + 4).toFixed(1);
 
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="冲动曲线, ${urgePhase(min)}, ${timeStr}">
+  const ariaLabel = isEn()
+    ? `Urge wave curve, ${urgePhaseLabel(min, true)}, ${timeStr}`
+    : `冲动曲线, ${urgePhase(min)}, ${timeStr}`;
+
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ariaLabel}">
   <defs>
     <linearGradient id="ug" x1="0" x2="1"><stop offset="0" stop-color="#c98a00"/><stop offset="1" stop-color="#f7c948"/></linearGradient>
     <linearGradient id="ua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5b301" stop-opacity=".22"/><stop offset="1" stop-color="#f5b301" stop-opacity="0"/></linearGradient>
